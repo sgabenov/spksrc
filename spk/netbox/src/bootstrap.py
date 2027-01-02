@@ -95,11 +95,20 @@ def backup(config):
     # Replace the previous local snapshot only after pg_dump succeeds.
     name = config["database"]
     tmp = ROOT / "before-upgrade.dump.tmp"
-    subprocess.run([
-        "/var/packages/postgresql/target/bin/pg_dump", "-w", "-Fc",
-        "-h", PG_HOST, "-p", str(config["port"]), "-U", name, "-f", tmp, name,
-    ], env={**os.environ, "PGPASSWORD": config["password"]}, check=True)
-    tmp.replace(ROOT / "before-upgrade.dump")
+    try:
+        subprocess.run([
+            "/var/packages/postgresql/target/bin/pg_dump", "-w", "-Fc",
+            "-h", PG_HOST, "-p", str(config["port"]), "-U", name, "-f", tmp, name,
+        ], env={**os.environ, "PGPASSWORD": config["password"]}, check=True)
+        tmp.replace(ROOT / "before-upgrade.dump")
+    except subprocess.CalledProcessError:
+        sys.exit("NetBox backup failed. Check the PostgreSQL log, the database role and the password "
+                 "in instance.json, then retry the upgrade. The previous dump was not replaced.")
+    except OSError as error:
+        sys.exit(f"Cannot create the NetBox backup. Check PostgreSQL client installation, disk space "
+                 f"and package directory permissions ({error.strerror}).")
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def prepare():

@@ -1,3 +1,14 @@
+#!/bin/bash
+
+# A route lookup selects the preferred source address without sending packets.
+ip_address=$(ip -4 route get 8.8.8.8 2>/dev/null |
+    awk '{for (i=1; i<NF; i++) if ($i=="src") {print $(i+1); exit}}')
+if [ -z "$ip_address" ]; then
+    ip_address=$(ip -o -4 addr show scope global 2>/dev/null |
+        awk '{split($4, a, "/"); print a[1]; exit}')
+fi
+
+jq -n --arg ip "$ip_address" '
 [
     {
         "step_title": "NetBox database",
@@ -30,7 +41,7 @@
             {
                 "type": "textfield",
                 "desc": "Enter NAS hostnames or IPv4 addresses separated by commas. DSM opens the first one over HTTP. For a local reverse proxy enter only https://netbox.example.com with your hostname. Configure DSM separately to forward HTTPS to HTTP on 127.0.0.1:8017. This disables direct access.",
-                "subitems": [{"key": "wizard_hosts", "desc": "Web access", "validator": {"allowBlank": false, "regex": {"expr": "/^(https:\\/\\/[a-zA-Z0-9.-]+\\/?|[a-zA-Z0-9.-]+(, *[a-zA-Z0-9.-]+)*)$/", "errorText": "Enter hostnames or one HTTPS URL without a port or path."}}}]
+                "subitems": [{"key": "wizard_hosts", "desc": "Web access", "defaultValue": $ip, "validator": {"allowBlank": false, "regex": {"expr": "/^(https:\\/\\/[a-zA-Z0-9.-]+\\/?|[a-zA-Z0-9.-]+(, *[a-zA-Z0-9.-]+)*)$/", "errorText": "Enter hostnames or one HTTPS URL without a port or path."}}}]
             },
             {
                 "type": "password",
@@ -40,3 +51,4 @@
         ]
     }
 ]
+' > "${SYNOPKG_TEMP_LOGFILE}"

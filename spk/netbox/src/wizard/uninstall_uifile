@@ -1,21 +1,37 @@
 [
     {
         "step_title": "Remove NetBox",
-        "items": [{
-            "type": "singleselect",
-            "desc": "Both options keep the PostgreSQL database and login. Back up the database and package data first. See NetBox package help for manual database cleanup.",
-            "subitems": [
-                {
-                    "key": "wizard_keep_data",
-                    "desc": "Keep package data for reinstallation.",
-                    "defaultValue": true
-                },
-                {
-                    "key": "wizard_delete_data",
-                    "desc": "Permanently delete package data, including credentials, media, scripts, reports and the local backup.",
-                    "defaultValue": false
-                }
-            ]
-        }]
+        "items": [
+            {
+                "type": "singleselect",
+                "desc": "Back up the database and package data outside the package before deleting anything.",
+                "subitems": [
+                    {
+                        "key": "wizard_keep_data",
+                        "desc": "Keep package data, the database and its role for reinstallation.",
+                        "defaultValue": true
+                    },
+                    {
+                        "key": "wizard_delete_data",
+                        "desc": "Delete package data only, including secrets and the local dump. The database and role remain.",
+                        "defaultValue": false
+                    },
+                    {
+                        "key": "wizard_remove_all",
+                        "desc": "<b>Full removal permanently deletes the NetBox database, its PostgreSQL role and all package data, including credentials, media and the local dump.</b> Active database connections will be closed.",
+                        "defaultValue": false
+                    }
+                ]
+            },
+            {
+                "type": "textfield",
+                "desc": "PostgreSQL administrator credentials are required only for full removal.",
+                "subitems": [{"key": "wizard_pg_user", "desc": "Username", "defaultValue": "pgadmin"}]
+            },
+            {
+                "type": "password",
+                "subitems": [{"key": "wizard_pg_password", "desc": "Password"}]
+            }
+        ]
     }
 ]

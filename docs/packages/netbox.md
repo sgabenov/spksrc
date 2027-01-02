@@ -18,8 +18,10 @@ from `127.0.0.1` on port **5433**. The package uses a private Redis Unix socket.
 2. Choose an unused name for both the database and its unprivileged owner.
    The default is `netbox`. Use lowercase letters, digits and underscores, start
    with a letter and avoid the `pg_` prefix.
-3. Choose a web address as described below. Set a password of at least 12 characters
-   for the initial NetBox user `admin`.
+3. Check the suggested IPv4 address. The wizard uses the default route, then
+   the first available global IPv4 address. If neither is available, enter a NAS
+   address manually. Set a password of at least 12 characters for the initial
+   NetBox user `admin`.
 4. Start the package. Initial migrations and asset preparation can take several
    minutes after the wizard closes. The web server and queue worker start only
    when setup succeeds. Check `/var/packages/netbox/var/netbox.log` for progress.
@@ -38,7 +40,22 @@ from `127.0.0.1` on port **5433**. The package uses a private Redis Unix socket.
   proxy separately. Forward HTTPS on port 443 to HTTP on `127.0.0.1:8017`.
   Preserve the original Host header and set `X-Forwarded-Proto` to `https`.
 
-Leave the web address blank in the upgrade wizard to keep the existing settings.
+Leave the web address blank during upgrades to keep the existing settings.
+Entering a value replaces the entire address list and selects the access mode.
+Switching from HTTPS proxy mode to direct HTTP makes NetBox listen on all IPv4
+interfaces again.
+
+## Resource limits
+
+The launcher uses CPU affinity to restrict NetBox and its child processes to
+one logical CPU. If the OS rejects the request, the launcher logs a warning and
+continues without that restriction. Gunicorn runs one worker with two threads.
+One RQ worker processes background jobs.
+
+The private Redis instance has a 64 MiB memory limit and uses `noeviction`.
+When it reaches the limit, Redis rejects writes that require more memory, so
+new jobs may fail to queue. The limit applies only to Redis and does not cap
+the memory used by the Python processes.
 
 ## Backups and upgrades
 
@@ -69,24 +86,21 @@ version rebuild assets without creating a dump or running migrations.
 
 ## Removal and reinstallation
 
-Uninstall keeps package data by default. Reinstalling with the retained
-`instance.json` reuses the database and credentials. The alternative **Permanently
-delete package data** also removes the local dump and secrets needed for recovery.
-Both options leave the PostgreSQL database and role intact.
+Before deleting anything, verify your external backup. The uninstall wizard
+offers three choices.
 
-For permanent removal, first verify your external backup and uninstall NetBox.
-Only if the database and role were dedicated to this instance, connect as the
-PostgreSQL administrator to the maintenance database.
+- **Keep package data** (default) preserves the database, role and files.
+  Reinstalling with the retained `instance.json` reuses the existing credentials.
+- **Delete package data only** leaves the PostgreSQL database and role in place.
+  DSM deletes the local dump, files and secrets, including the API token peppers.
+  Restore the saved package data before trying to reuse that database.
+- **Full removal** permanently removes the configured NetBox database, its
+  PostgreSQL role and all package data, including the local dump. This closes
+  active connections to the database. Keep SynoCommunity PostgreSQL running
+  and enter its administrator credentials in the uninstall wizard.
 
-```sh
-/usr/local/bin/psql -h 127.0.0.1 -p 5433 -U pgadmin -d postgres
-```
-
-Use `\l` and `\du` to verify the database name and owner. The following commands
-irreversibly remove the default database and role. Substitute the actual names
-if different. Leave shared roles in place.
-
-```sql
-DROP DATABASE "netbox";
-DROP ROLE "netbox";
-```
+Full removal reads the database and role name from `instance.json`. It checks
+the administrator credentials and database ownership before uninstalling and
+again before removal. If the check fails, correct the problem or keep the data.
+PostgreSQL drops the database and role in separate steps. If cleanup fails,
+check the package log and verify which objects remain before retrying.
